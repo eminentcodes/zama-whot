@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 146" fill="none">
+  <title>Brass shell-game cup</title>
+  <defs><linearGradient id="brass"><stop stop-color="#854c2c"/><stop offset=".15" stop-color="#d99858"/><stop offset=".36" stop-color="#f5c98b"/><stop offset=".58" stop-color="#dea164"/><stop offset=".84" stop-color="#a36139"/><stop offset="1" stop-color="#754326"/></linearGradient><linearGradient id="lip" x2="0" y2="1"><stop stop-color="#f8d79e"/><stop offset="1" stop-color="#b57844"/></linearGradient></defs>
+  <ellipse cx="75" cy="127" rx="66" ry="11" fill="#082b25" opacity=".58"/>
+  <path d="M42 24C52 17 97 17 108 24L129 116C130 131 21 131 21 116Z" fill="url(#brass)" stroke="#694529" stroke-width="2"/>
+  <ellipse cx="75" cy="24" rx="33" ry="8.5" fill="#edbd7d" stroke="#795331" stroke-width="2"/><ellipse cx="75" cy="24" rx="25" ry="4.5" stroke="#aa7649"/>
+  <path d="M37 44C57 54 94 54 113 44M35 49C57 59 95 59 115 49M25 100C51 112 101 112 125 100M24 105C52 117 99 117 126 105" stroke="#895b34" stroke-width="1.7" opacity=".72"/>
+  <g stroke="#fff0ca" opacity=".50"><path d="M46 34l-14 65M51 35l-11 65M103 35l13 65"/></g>
+  <path d="M75 61l9 12-9 13-9-13z" stroke="#885d3d" stroke-width="1.5"/><path d="M75 65l6 8-6 9-6-9z" stroke="#fae0ad"/>
+  <path d="M20 114c25 13 86 14 110 0l2 7c-24 15-91 15-114 0z" fill="url(#lip)" stroke="#765031" stroke-width="2"/>
+</svg>

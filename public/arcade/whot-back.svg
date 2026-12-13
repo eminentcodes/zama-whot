@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="360" viewBox="0 0 240 360" fill="none">
+  <defs>
+    <linearGradient id="rose" x1="0" y1="0" x2=".8" y2="1">
+      <stop stop-color="#f2466a"/>
+      <stop offset=".5" stop-color="#e92b4f"/>
+      <stop offset="1" stop-color="#c11f4b"/>
+    </linearGradient>
+    <radialGradient id="glow" cx=".34" cy=".24" r=".82">
+      <stop stop-color="#ff9fb1" stop-opacity=".45"/>
+      <stop offset=".55" stop-color="#ff6d88" stop-opacity=".08"/>
+      <stop offset="1" stop-color="#7d0f38" stop-opacity=".3"/>
+    </radialGradient>
+    <pattern id="damask" width="30" height="30" patternUnits="userSpaceOnUse">
+      <path d="M15 3c2.6 5.8 6.6 9.8 12 12-5.4 2.2-9.4 6.2-12 12-2.6-5.8-6.6-9.8-12-12 5.4-2.2 9.4-6.2 12-12Z" fill="#ff9aae" opacity=".2"/>
+      <circle cx="15" cy="15" r="1.6" fill="#ffd6de" opacity=".3"/>
+      <path d="M0 0h4M0 0v4M30 0h-4M30 0v4M0 30h4M0 30v-4M30 30h-4M30 30v-4" stroke="#ff9aae" stroke-opacity=".16"/>
+    </pattern>
+    <radialGradient id="well" cx=".42" cy=".36" r=".7">
+      <stop stop-color="#a81a4c"/>
+      <stop offset="1" stop-color="#8a133f"/>
+    </radialGradient>
+  </defs>
+  <rect width="240" height="360" rx="9" fill="#8f1c4f"/>
+  <rect x="2" y="2" width="236" height="356" rx="8" fill="url(#rose)"/>
+  <rect x="2" y="2" width="236" height="356" rx="8" fill="url(#glow)"/>
+  <rect x="12" y="12" width="216" height="336" fill="url(#damask)"/>
+  <rect x="12.5" y="12.5" width="215" height="335" stroke="#ffd6dc" stroke-opacity=".38"/>
+  <ellipse cx="120" cy="180" rx="53" ry="69" fill="url(#well)" fill-opacity=".78" stroke="#ffd6dc" stroke-opacity=".4"/>
+  <g stroke="#ffd6dc" stroke-opacity=".5" fill="none">
+    <ellipse cx="120" cy="180" rx="43" ry="58"/>
+    <path d="M120 122c9 14 9 26 0 36-9 10-9 22 0 36 9 14 9 26 0 36"/>
+    <path d="M88 160c12 2 20 8 26 20M152 160c-12 2-20 8-26 20M88 200c12-2 20-8 26-20M152 200c-12-2-20-8-26-20"/>
+  </g>
+  <circle cx="120" cy="180" r="4.5" fill="#ffd6dc" fill-opacity=".62"/>
+</svg>
