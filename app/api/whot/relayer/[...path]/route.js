@@ -7,7 +7,8 @@ async function forward(request, { params }) {
   if (!(post ? /^v[23]\/user-decrypt$/ : /^(v2\/keyurl|v[23]\/user-decrypt\/[a-zA-Z0-9_-]{1,128})$/).test(path)) return reply({ error: 'Not a hand-read endpoint.' }, 404);
   const { info } = await whotTable();
   if (!info.playable) return reply({ error: info.reason }, 503);
-  const headers = { 'x-api-key': process.env.RELAYER_API_KEY, 'content-type': 'application/json' };
+  const headers = { 'content-type': 'application/json' };
+  if (process.env.RELAYER_API_KEY) headers['x-api-key'] = process.env.RELAYER_API_KEY;
   let body;
   if (post) {
     if (request.headers.get('origin') !== new URL(request.url).origin || !request.headers.get('content-type')?.startsWith('application/json')) return reply({ error: 'Use the Whot table to turn up a hand.' }, 403);
@@ -17,7 +18,7 @@ async function forward(request, { params }) {
     let payload; try { payload = JSON.parse(body); } catch { return reply({ error: 'Invalid hand request.' }, 400); }
     const handles = payload?.attestedPayload?.handles ?? payload?.handleContractPairs;
     const contracts = payload?.attestedPayload?.allowedContracts ?? payload?.contractAddresses;
-    const ours = address => typeof address === 'string' && address.toLowerCase() === info.address.toLowerCase();
+    const ours = address => typeof address === 'string' && [info.address, info.chip?.address].filter(Boolean).some(contract => contract.toLowerCase() === address.toLowerCase());
     if (!Array.isArray(handles) || !handles.length || handles.length > 54 || !handles.every(item => ours(item?.contractAddress)) || !Array.isArray(contracts) || contracts.length !== 1 || !ours(contracts[0])) return reply({ error: 'Only this table’s card handles are accepted.' }, 400);
   }
   try {

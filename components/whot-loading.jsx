@@ -10,7 +10,7 @@ export function WhotLoading() {
     wakeAudio();
     cardSound('shuffle');
     const paused = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const timer = setTimeout(() => router.replace('/arena?game=whot'), paused ? 700 : 2300);
+    const timer = setTimeout(() => router.replace('/table'), paused ? 700 : 2300);
     return () => clearTimeout(timer);
   }, [router]);
 

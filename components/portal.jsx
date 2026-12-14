@@ -10,7 +10,7 @@ import { HouseTicket } from './house-ticket';
 import { StationPanel } from './house-stations';
 import { Icon } from './ui';
 
-const destination = '/arena/loading';
+const destination = '/table/loading';
 const clamp = value => Math.max(0, Math.min(1, value));
 const ease = value => value * value * (3 - 2 * value);
 const stationLabels = { faq: 'Open arcade FAQ', scores: 'Open leaderboard' };

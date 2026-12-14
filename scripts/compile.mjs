@@ -1,9 +1,9 @@
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import solc from 'solc';
 
 const root = new URL('../', import.meta.url);
-const names = ['HouseNotes', 'WhotTable'];
+const names = ['HouseNotes', 'WhotTable', 'WhotChip'];
 const sources = Object.fromEntries(names.map(name => {
   const path = `contracts/${name}.sol`;
   return [path, { content: readFileSync(new URL(path, root), 'utf8') }];
@@ -17,12 +17,10 @@ const input = { language: 'Solidity', sources, settings };
 const compiled = JSON.parse(
   solc.compile(JSON.stringify(input), {
     import(name) {
-      if (name === 'contracts/WhotShoe.sol') {
-        const content = readFileSync(new URL(name, root), 'utf8'); sources[name] = { content }; return { contents: content };
-      }
-      if (!name.startsWith('@fhevm/solidity/') && !name.startsWith('encrypted-types/'))
-        return { error: `Unknown import: ${name}` };
-      const content = readFileSync(new URL(`node_modules/${name}`, root), 'utf8');
+      const local = new URL(name, root);
+      const file = existsSync(local) ? local : new URL(`node_modules/${name}`, root);
+      if (!existsSync(file)) return { error: `Unknown import: ${name}` };
+      const content = readFileSync(file, 'utf8');
       sources[name] = { content };
       return { contents: content };
     },

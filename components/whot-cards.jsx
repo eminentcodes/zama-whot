@@ -7,7 +7,7 @@ const paths = {
   Square: 'M7 7h50v50H7Z',
   Star: 'm32 2 8.8 18.4 20 3-14.4 14.1 3.4 20L32 48.1l-17.8 9.4 3.4-20L3.2 23.4l20-3Z',
 };
-const calls = new Map([[1, 'Hold on'], [2, 'Pick 2'], [5, 'Pick 3'], [14, 'Market'], [20, 'Wild']]);
+const calls = new Map([[1, 'Hold on'], [2, 'Pick 2'], [5, 'Pick 3'], [8, 'Suspend'], [14, 'Market'], [20, 'Wild']]);
 
 export function Pip({ suit }) {
   return paths[suit] ? <svg viewBox="0 0 64 64" aria-hidden="true" className="size-full fill-current"><path d={paths[suit]} /></svg> : <span className="font-display text-[1.15em] leading-none font-bold">W</span>;
@@ -28,8 +28,8 @@ export function HandFan({ cards, selected, select, activePage, pageTo, label }) 
   const visible = cards.slice(page * 5, page * 5 + 5), middle = (visible.length - 1) / 2;
   return <div data-seat="south" className="hand-stack">
     <div data-card-target="" role="group" aria-label={label} className="relative" style={{ width: `calc(var(--face-w) + ${Math.max(0, visible.length - 1)} * var(--hand-step))`, height: 'calc(var(--face-w) * 1.5)' }}>{visible.map((card, index) => {
-      const known = Number.isInteger(card.face), face = known && readFace(card.face), chosen = selected === card.slot, angle = (index - middle) * 3.6;
-      return <button key={card.handle ?? card.slot} type="button" data-hand-card="" aria-label={known ? `${face.suit} ${face.rank}` : `Sealed card ${card.slot + 1}`} aria-pressed={chosen} onClick={() => select(card)} style={{ '--card-left': `calc(${index} * var(--hand-step))`, '--card-angle': `${angle}deg`, '--card-lift': `${Math.abs(index - middle) * 2.5}px` }} className="hand-card group"><span className={`block h-full w-full rounded-[10%] transition-[translate,filter] duration-200 ease-out ${chosen ? '-translate-y-4 brightness-105 outline-2 outline-offset-2 outline-white' : 'motion-safe:group-hover:-translate-y-4 motion-safe:group-hover:brightness-105'}`}>{known ? <Face code={card.face} tone="hand" /> : <span className="whot-back" />}</span></button>;
+      const known = Number.isInteger(card.face), face = known && readFace(card.face), chosen = selected === card.slot, offset = index - middle, angle = offset * 8.5;
+      return <button key={card.handle ?? card.slot} type="button" data-hand-card="" aria-label={known ? `${face.suit} ${face.rank}` : `Sealed card ${card.slot + 1}`} aria-pressed={chosen} onClick={() => select(card)} style={{ '--card-left': `calc(${index} * var(--hand-step))`, '--card-angle': `${angle}deg`, '--card-lift': `${offset * offset * 3.2}px`, '--card-z': 20 - Math.abs(offset) }} className="hand-card group"><span className={`block h-full w-full rounded-[3.5%] transition-[translate,filter] duration-200 ease-out ${chosen ? '-translate-y-5 brightness-105 outline-2 outline-offset-2 outline-[#9cf8ff]' : 'motion-safe:group-hover:-translate-y-5 motion-safe:group-hover:brightness-105'}`}>{known ? <Face code={card.face} tone="hand" /> : <span className="whot-back" />}</span></button>;
     })}</div>
     {pages > 1 && <div className="absolute -top-9 left-1/2 flex -translate-x-1/2 items-center gap-1 text-[10px] font-semibold text-white"><button aria-label="Previous cards" disabled={!page} onClick={() => pageTo(page - 1)} className="grid size-7 place-items-center rounded-full bg-[#101169cc] disabled:opacity-35">‹</button>{page + 1}/{pages}<button aria-label="Next cards" disabled={page + 1 >= pages} onClick={() => pageTo(page + 1)} className="grid size-7 place-items-center rounded-full bg-[#101169cc] disabled:opacity-35">›</button></div>}
   </div>;

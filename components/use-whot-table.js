@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { handReader, openedRoom, signedTable, whotRead } from '../lib/whot-client';
+import { encryptedStake, handReader, openedRoom, signedTable, whotRead } from '../lib/whot-client';
 import { checkMove, walletAtTable } from '../lib/evm-client';
 
 function explain(error) {
@@ -40,7 +40,7 @@ export function useWhotTable(id, wallet) {
           sent.current = null;
           try { localStorage.removeItem(pendingKey); } catch {}
           setBusy(false);
-          if (confirmed.status === 1 && pending.open) { router.replace(`/arena?game=whot&room=${openedRoom(contract, confirmed)}`); return; }
+          if (confirmed.status === 1 && pending.open) { router.replace(`/table?room=${openedRoom(contract, confirmed)}`); return; }
           setNotice(confirmed.status === 1 ? '' : 'That transaction didn’t go through.');
         }
         if (id) {
@@ -55,9 +55,14 @@ export function useWhotTable(id, wallet) {
   }, [id, wallet.address, wallet.chainId, wallet.selected, pendingKey, router]);
 
   async function act(kind, ...args) {
-    if (!wallet.address || wallet.chainId !== 11155111) { wallet.openWallet(); return; }
-    if (!info?.playable) { setNotice(info?.reason || 'Checking the Whot deployment.'); return; }
-    if (lock.current || busy) return;
+    if (!wallet.address) { wallet.openWallet(); return false; }
+    if (wallet.chainId !== 11155111) {
+      setNotice('Switching your wallet to Sepolia.');
+      try { await wallet.session.switchNetwork(); }
+      catch { setNotice('Select Ethereum Sepolia in your wallet, then try again.'); return false; }
+    }
+    if (!info?.playable) { setNotice(info?.reason || 'Checking the Whot deployment.'); return false; }
+    if (lock.current || busy) return false;
     lock.current = true; setBusy(true); setNotice('');
     const signal = lifetime.current;
     let submitted = false;
@@ -73,25 +78,44 @@ export function useWhotTable(id, wallet) {
         setNotice('Only your wallet can turn these cards over.');
         const block = await contract.runner.provider.getBlockNumber();
         const handles = Array.from(await contract.myHand(id, { blockTag: block }));
-        if (!reader.current) { const sdk = await handReader(wallet.selected.provider); if (signal.aborted) { sdk.terminate(); return; } reader.current = sdk; }
+        if (!reader.current) { const sdk = await handReader(wallet.selected.provider); if (signal.aborted) { sdk.terminate(); return false; } reader.current = sdk; }
         await reader.current.permits.grantPermit([info.address]); signal.throwIfAborted();
         const values = handles.length ? await reader.current.decryption.decryptValues(handles.map(encryptedValue => ({ encryptedValue, contractAddress: info.address })), { signal }) : {};
         if (!signal.aborted) { setHand(handles.map((handle, slot) => ({ slot, handle, face: Number(values[handle]) }))); setNotice(''); }
-        return;
+        return true;
       }
-      const methods = { open: () => contract.open(...args), join: () => contract.join(id), deal: () => contract.deal(id, args[0] ?? 1), play: () => contract.play(id, ...args), draw: () => contract.draw(id), dealer: () => contract.dealer(id), settle: () => contract.settle(id, proof.clear, proof.proof) };
+      let sealed;
+      if (kind === 'openPaid' || kind === 'joinPaid') {
+        if (!info.chip) throw new Error('The chip contract is not recorded for this table.');
+        setNotice('Sealing your stake on this device.');
+        if (!reader.current) reader.current = await handReader(wallet.selected.provider);
+        sealed = await encryptedStake(reader.current, info.address, wallet.address, args[0]);
+        signal.throwIfAborted();
+      }
+      const methods = {
+        open: () => contract.open(...args),
+        openPaid: () => contract.openPaid(false, args[0], sealed.amount, sealed.proof),
+        join: () => contract.join(id),
+        joinPaid: () => contract.joinPaid(id, sealed.amount, sealed.proof),
+        deal: () => contract.deal(id, args[0] ?? 1),
+        play: () => contract.play(id, ...args),
+        draw: () => contract.draw(id),
+        dealer: () => contract.dealer(id),
+        settle: () => contract.settle(id, proof.clear, proof.proof),
+      };
       const transaction = await methods[kind](); submitted = true;
-      const record = { hash: transaction.hash, nonce: transaction.nonce, submittedAt: Date.now(), address: info.address, open: kind === 'open' };
+      const record = { hash: transaction.hash, nonce: transaction.nonce, submittedAt: Date.now(), address: info.address, open: kind === 'open' || kind === 'openPaid' };
       sent.current = record;
       try { localStorage.setItem(pendingKey, JSON.stringify(record)); } catch {}
       if (!signal.aborted) { setReceipt(transaction.hash); setNotice('Waiting for the Sepolia receipt.'); }
       const result = await transaction.wait(1, 90000);
-      if (signal.aborted) return;
+      if (signal.aborted) return false;
       try { localStorage.removeItem(pendingKey); } catch {}
       sent.current = null; submitted = false; setNotice('');
-      if (kind === 'open') router.replace(`/arena?game=whot&room=${openedRoom(contract, result)}`);
+      if (kind === 'open' || kind === 'openPaid') router.replace(`/table?room=${openedRoom(contract, result)}`);
       else { if (kind === 'settle' || kind === 'draw') setHand([]); await refresh.current?.(true); }
-    } catch (error) { if (!signal.aborted) setNotice(explain(error)); }
+      return true;
+    } catch (error) { if (!signal.aborted) setNotice(explain(error)); return false; }
     finally { lock.current = false; if (!signal.aborted) setBusy(submitted); }
   }
   return { info, room, hand, busy, notice, receipt, act };

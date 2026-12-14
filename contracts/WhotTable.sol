@@ -1,8 +1,9 @@
 pragma solidity 0.8.28;
 
-import {FHE, ebool, euint8, euint16} from "@fhevm/solidity/lib/FHE.sol";
+import {FHE, ebool, euint8, euint16, euint64, externalEuint64} from "@fhevm/solidity/lib/FHE.sol";
 import {ZamaEthereumConfig} from "@fhevm/solidity/config/ZamaConfig.sol";
 import {WhotShoe} from "./WhotShoe.sol";
+import {WhotChip} from "./WhotChip.sol";
 
 contract WhotTable is ZamaEthereumConfig {
     using WhotShoe for WhotShoe.Bag;
@@ -15,6 +16,7 @@ contract WhotTable is ZamaEthereumConfig {
     struct Board {
         Phase phase;
         bool solo;
+        bool paid;
         uint8 seats;
         uint8 joined;
         uint8 dealt;
@@ -23,35 +25,69 @@ contract WhotTable is ZamaEthereumConfig {
         uint8 suit;
         uint8 winner;
         uint8 debt;
+        uint64 movedAt;
         address[4] players;
     }
     struct Pending { Move kind; uint8 slot; uint8 face; uint8 call; euint16 result; }
-    struct Room { Board board; WhotShoe.Bag shoe; euint8[][4] hands; Pending pending; uint8 toScan; euint16 candidate; }
+    struct Room { Board board; WhotShoe.Bag shoe; euint8[][4] hands; Pending pending; uint8 toScan; euint16 candidate; euint64 pot; euint64[4] stakes; }
     mapping(uint256 => Room) private rooms;
     uint256 public roomCount;
+    WhotChip public immutable chip;
     event RoomOpened(uint256 indexed roomId, address indexed host);
     event MoveChecked(uint256 indexed roomId, uint8 turn, uint8 discard);
     error NotAvailable();
     error NotYourTurn();
     error BadCard();
 
-    constructor() { if (block.chainid != 11155111) revert NotAvailable(); }
+    constructor(address chipAddress) {
+        if (block.chainid != 11155111) revert NotAvailable();
+        chip = WhotChip(chipAddress);
+    }
 
     function open(bool solo, uint8 seats) external returns (uint256 id) {
+        id = _open(solo, seats);
+    }
+
+    function openPaid(bool solo, uint8 seats, externalEuint64 bet, bytes calldata proof) external returns (uint256 id) {
+        if (solo) revert NotAvailable();
+        id = _open(solo, seats);
+        Room storage room = rooms[id];
+        room.board.paid = true;
+        euint64 stake = FHE.allowThis(_stake(bet, proof));
+        room.stakes[0] = stake;
+        room.pot = stake;
+    }
+
+    function _open(bool solo, uint8 seats) private returns (uint256 id) {
         if ((seats != 2 && seats != 4) || (solo && seats != 2)) revert NotAvailable();
         id = ++roomCount;
         Room storage room = rooms[id]; Board storage board = room.board;
         board.phase = solo ? Phase.Dealing : Phase.Seating;
         board.solo = solo; board.seats = seats; board.joined = solo ? 2 : 1; board.winner = 255;
         board.players[0] = msg.sender; room.shoe.fill(); emit RoomOpened(id, msg.sender);
+        board.movedAt = uint64(block.timestamp);
     }
 
     function join(uint256 id) external {
+        _join(id, false);
+    }
+
+    function joinPaid(uint256 id, externalEuint64 bet, bytes calldata proof) external {
+        Room storage room = rooms[id];
+        uint8 seat = room.board.joined;
+        _join(id, true);
+        euint64 stake = FHE.allowThis(_stake(bet, proof));
+        room.stakes[seat] = stake;
+        room.pot = FHE.allowThis(FHE.add(room.pot, stake));
+    }
+
+    function _join(uint256 id, bool paidCall) private {
         Board storage board = rooms[id].board;
-        if (board.phase != Phase.Seating) revert NotAvailable();
+        if (board.phase != Phase.Seating || board.paid != paidCall) revert NotAvailable();
         for (uint8 index; index < board.joined; ++index) if (board.players[index] == msg.sender) revert NotAvailable();
         board.players[board.joined++] = msg.sender;
         if (board.joined == board.seats) board.phase = Phase.Dealing;
+        board.movedAt = uint64(block.timestamp);
     }
 
     function table(uint256 id) external view returns (Board memory board, uint8 stock, uint8[4] memory counts, bytes32 reveal) {
@@ -77,15 +113,17 @@ contract WhotTable is ZamaEthereumConfig {
         euint16 result = FHE.select(room.shoe.fair, candidate, FHE.asEuint16(VOID));
         FHE.allowThis(result); FHE.makePubliclyDecryptable(result);
         room.pending.kind = kind; room.pending.result = result; room.board.phase = Phase.Revealing;
+        room.board.movedAt = uint64(block.timestamp);
     }
 
     function deal(uint256 id, uint8 packet) external {
         Room storage room = rooms[id]; Board storage board = room.board;
-        if (board.phase != Phase.Dealing || packet == 0 || packet > 3) revert NotAvailable();
+        if (board.phase != Phase.Dealing || packet == 0 || packet > 6) revert NotAvailable();
         for (uint8 count; count < packet; ++count) {
             if (board.dealt == board.seats * 5) { queue(room, Move.Opening, FHE.asEuint16(room.shoe.take())); break; }
             serve(room, board.dealt % board.seats); ++board.dealt;
         }
+        board.movedAt = uint64(block.timestamp);
     }
 
     function requirePlayer(Board storage board) private view {
@@ -102,10 +140,15 @@ contract WhotTable is ZamaEthereumConfig {
 
     function market(Room storage room) private {
         Board storage board = room.board;
-        if (room.shoe.left == 0) { board.phase = Phase.Finished; return; }
+        if (room.shoe.left == 0) { voidRoom(room); return; }
         serve(room, board.turn);
         if (board.debt > 0) --board.debt;
         if (board.debt == 0) board.turn = (board.turn + 1) % board.seats;
+        board.movedAt = uint64(block.timestamp);
+    }
+
+    function voidRoom(Room storage room) private {
+        room.board.phase = Phase.Void; room.board.movedAt = uint64(block.timestamp); refund(room);
     }
 
     function draw(uint256 id) external { Room storage room = rooms[id]; requirePlayer(room.board); market(room); }
@@ -132,10 +175,38 @@ contract WhotTable is ZamaEthereumConfig {
         Board storage board = room.board;
         euint8[] storage hand = room.hands[board.turn]; hand[slot] = hand[hand.length - 1]; hand.pop();
         board.top = face; board.suit = face == WILD ? call : face / 16;
-        if (hand.length == 0) { board.phase = Phase.Finished; board.winner = board.turn; return; }
-        if (face % 16 == 1) return;
-        if (face % 16 == 2) board.debt = 2;
+        board.movedAt = uint64(block.timestamp);
+        if (hand.length == 0) { board.phase = Phase.Finished; board.winner = board.turn; pay(room); return; }
+        uint8 rank = face == WILD ? 0 : face % 16;
+        if (rank == 1) return;
+        if (rank == 2) board.debt = 2;
+        else if (rank == 5) board.debt = 3;
+        else if (rank == 8) { board.turn = (board.turn + 2) % board.seats; return; }
+        else if (rank == 14) { if (room.shoe.left == 0) voidRoom(room); else serve(room, (board.turn + 1) % board.seats); return; }
         board.turn = (board.turn + 1) % board.seats;
+    }
+
+    function _stake(externalEuint64 bet, bytes calldata proof) private returns (euint64) {
+        euint64 amount = FHE.fromExternal(bet, proof);
+        return chip.confidentialTransferFrom(msg.sender, address(this), amount);
+    }
+
+    function pay(Room storage room) private {
+        Board storage board = room.board;
+        if (!board.paid || board.winner == 255) return;
+        address winner = board.players[board.winner];
+        if (winner == address(0)) winner = board.players[0];
+        if (winner == address(0)) return;
+        chip.confidentialTransfer(winner, room.pot);
+    }
+
+    function refund(Room storage room) private {
+        Board storage board = room.board;
+        if (!board.paid) return;
+        for (uint8 seat; seat < board.joined; ++seat) {
+            address player = board.players[seat];
+            if (player != address(0)) chip.confidentialTransfer(player, room.stakes[seat]);
+        }
     }
 
     function settle(uint256 id, bytes calldata clear, bytes calldata proof) external {
@@ -145,11 +216,12 @@ contract WhotTable is ZamaEthereumConfig {
         bytes32[] memory handles = new bytes32[](1); handles[0] = FHE.toBytes32(pending.result);
         FHE.checkSignatures(handles, clear, proof);
         uint16 result = abi.decode(clear, (uint16)); delete room.pending; board.phase = Phase.Playing;
-        if (result == VOID) board.phase = Phase.Void;
+        if (result == VOID) { board.phase = Phase.Void; refund(room); }
         else if (pending.kind == Move.Opening) { board.top = uint8(result); board.suit = result == WILD ? 0 : uint8(result / 16); }
         else if (pending.kind == Move.Human) { if (result == 1) discard(room, pending.slot, pending.face, pending.call); }
         else if (result == MARKET) market(room);
         else discard(room, uint8(result >> 8), uint8(result), 0);
+        board.movedAt = uint64(block.timestamp);
         emit MoveChecked(id, board.turn, board.top);
     }
 }
