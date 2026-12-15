@@ -1,5 +1,6 @@
 import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
-import { ContractFactory, JsonRpcProvider, Wallet, keccak256 } from 'ethers';
+import { ContractFactory, JsonRpcProvider, Wallet } from 'ethers';
+import { codeHash, immutableRanges } from '../lib/sepolia.mjs';
 
 const root = new URL('../', import.meta.url);
 const notes = process.argv.includes('--house-notes');
@@ -23,8 +24,9 @@ async function record(name, body) {
 }
 
 async function confirm(name, artifactBody, address, provider) {
-  const runtimeHash = keccak256(await provider.getCode(address));
-  if (runtimeHash !== keccak256(artifactBody.runtime))
+  const ranges = immutableRanges(artifactBody);
+  const runtimeHash = codeHash(await provider.getCode(address), ranges);
+  if (runtimeHash !== codeHash(artifactBody.runtime, ranges))
     throw new Error(`${name} is recorded but the Sepolia code does not match this build. No transaction was sent.`);
   return runtimeHash;
 }
@@ -44,8 +46,9 @@ try {
     console.log(`${name} submitted https://sepolia.etherscan.io/tx/${transaction.hash}`);
     const receipt = await transaction.wait();
     const address = await contract.getAddress();
-    const runtimeHash = keccak256(await provider.getCode(address));
-    if (receipt.status !== 1 || runtimeHash !== keccak256(body.runtime))
+    const ranges = immutableRanges(body);
+    const runtimeHash = codeHash(await provider.getCode(address), ranges);
+    if (receipt.status !== 1 || runtimeHash !== codeHash(body.runtime, ranges))
       throw new Error(`${name} receipt or deployed bytecode did not match this build.`);
     return { chainId: 11155111, address, transactionHash: receipt.hash, blockNumber: receipt.blockNumber, runtimeHash };
   }

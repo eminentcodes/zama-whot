@@ -15,9 +15,20 @@ const explain = error => {
 export function useWhotChips(info, wallet) {
   const [balance, setBalance] = useState(null), [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState(''), [operator, setOperator] = useState(false);
+  const [fetched, setFetched] = useState(null);
   const reader = useRef(null);
-  const chip = info?.chip;
+  const chip = (info ?? fetched)?.chip;
   const ready = Boolean(chip && wallet.address && wallet.chainId === 11155111);
+
+  useEffect(() => {
+    if (info) return;
+    const signal = new AbortController();
+    fetch('/api/whot', { cache: 'no-store', signal: signal.signal })
+      .then(response => response.json())
+      .then(table => { if (table?.chip) setFetched(table); })
+      .catch(() => {});
+    return () => signal.abort();
+  }, [info]);
 
   useEffect(() => {
     setBalance(null); setOperator(false); setNotice('');
@@ -48,7 +59,7 @@ export function useWhotChips(info, wallet) {
     if (!ready) return false;
     try {
       const { contract, address } = await signer();
-      const value = Boolean(await contract.isOperator(address, info.address));
+      const value = Boolean(await contract.isOperator(address, (info ?? fetched).address));
       setOperator(value); return value;
     } catch (error) { setNotice(explain(error)); return false; }
   }
@@ -72,7 +83,7 @@ export function useWhotChips(info, wallet) {
     setBusy(true); setNotice('Opening a chip window for this table.');
     try {
       const { contract } = await signer();
-      const transaction = await contract.allowTable(info.address);
+      const transaction = await contract.allowTable((info ?? fetched).address);
       const receipt = await transaction.wait();
       if (receipt.status !== 1) throw new Error('The approval did not go through.');
       setOperator(true); setNotice('This table can take a stake for 30 days.'); return true;

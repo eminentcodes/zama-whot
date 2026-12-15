@@ -18,8 +18,8 @@ function CardBacks({ count, study, sideways, turned }) {
   return <div data-card-target="" data-fan={sideways ? 'y' : 'x'} role="img" aria-label={study ? 'Card-back design, no hand dealt' : `${count} face-down ${count === 1 ? 'card' : 'cards'}`} style={{ width, height }} className="relative grid place-items-center">
     {Array.from({ length: visible }, (_, index) => {
       const slot = index - outer;
-      const angle = turned ? slot * 9.5 : sideways ? 74 + slot * 5 : slot * 6;
-      return <span key={index} data-hidden-card="" className="opponent-back" style={{ '--slot': slot, '--angle': `${angle}deg`, '--rise': `${slot * slot * (turned ? 1.5 : 1)}px`, '--card-z': 10 - Math.abs(slot) }} />;
+      const angle = turned ? 180 - slot * 9.5 : sideways ? 74 + slot * 5 : slot * 6;
+      return <span key={index} data-hidden-card="" className="opponent-back" style={{ '--slot': slot, '--angle': `${angle}deg`, '--rise': `${slot * slot * (turned ? -1.5 : 1)}px`, '--card-z': 10 - Math.abs(slot), '--deal-order': index }} />;
     })}
   </div>;
 }

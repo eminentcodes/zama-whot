@@ -11,7 +11,7 @@ const sources = Object.fromEntries(names.map(name => {
 const settings = {
   evmVersion: 'cancun',
   optimizer: { enabled: true, runs: 200 },
-  outputSelection: { '*': { '*': ['abi', 'evm.bytecode.object', 'evm.deployedBytecode.object'] } },
+  outputSelection: { '*': { '*': ['abi', 'evm.bytecode.object', 'evm.deployedBytecode.object', 'evm.deployedBytecode.immutableReferences'] } },
 };
 const input = { language: 'Solidity', sources, settings };
 const compiled = JSON.parse(
@@ -34,6 +34,7 @@ for (const name of names) {
   const { abi, evm } = compiled.contracts[`contracts/${name}.sol`][name];
   writeFileSync(new URL(`${name}.json`, directory), JSON.stringify({
     compiler: solc.version(), abi, bytecode: `0x${evm.bytecode.object}`, runtime: `0x${evm.deployedBytecode.object}`,
+    immutableReferences: evm.deployedBytecode.immutableReferences ?? {},
   }, null, 2));
 }
 writeFileSync(new URL('standard-input.json', directory), JSON.stringify(input));

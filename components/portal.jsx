@@ -8,6 +8,7 @@ import { currentEdition, firstVisit, utcDay } from '../lib/house-notes.mjs';
 import { chime } from '../lib/arcade-sound';
 import { HouseTicket } from './house-ticket';
 import { StationPanel } from './house-stations';
+import { useWallet } from './wallet';
 import { Icon } from './ui';
 
 const destination = '/table/loading';
@@ -20,6 +21,7 @@ export function Portal() {
   const host = useRef(null), scene = useRef(null), poster = useRef(null), veil = useRef(null), pins = useRef({});
   const frame = useRef(0), entering = useRef(false), mounted = useRef(false), paused = useRef(false), edition = useRef(null);
   const [ready, setReady] = useState(false);
+  const { address, openWallet } = useWallet();
   const [station, setStation] = useState(null), [ticket, setTicket] = useState(null), [busy, setBusy] = useState(false);
 
   const enter = useCallback(async () => {
@@ -45,6 +47,17 @@ export function Portal() {
     }
     frame.current = requestAnimationFrame(tick);
   }, [router]);
+
+  const pending = useRef(false);
+  useEffect(() => {
+    if (!address || !pending.current) return;
+    pending.current = false;
+    void enter();
+  }, [address, enter]);
+  const play = useCallback(() => {
+    if (!address) { pending.current = true; openWallet(); return; }
+    void enter();
+  }, [address, enter, openWallet]);
 
   const visit = useCallback(name => {
     if (entering.current) return;
@@ -105,7 +118,8 @@ export function Portal() {
 
   return <>
     <div className="mx-auto grid w-full flex-1 px-[max(.5rem,env(safe-area-inset-left),env(safe-area-inset-right))] pb-[max(1rem,env(safe-area-inset-bottom))]">
-      <div className="grid min-w-0 content-center justify-items-center short-wide:grid-cols-[auto_auto] short-wide:items-center short-wide:justify-center short-wide:gap-5">
+      <div className="mx-auto grid w-full max-w-[1120px] min-w-0 content-center justify-items-center gap-6">
+        <div className="grid w-full justify-items-center gap-1">
         <div data-portal="" data-ready={ready} data-busy={busy} className="group/stage relative isolate aspect-[26/23] w-[min(100%,calc((100svh_-_198px)*26/23),680px)] short-wide:w-[min(52vw,calc((100svh_-_96px)*26/23),390px)]">
           <div className="absolute inset-0 overflow-clip">
             <div ref={poster} aria-hidden="true" className={`absolute inset-0 grid place-items-center ${ready ? 'invisible' : ''}`}>
@@ -131,8 +145,9 @@ export function Portal() {
           <div role="status" aria-atomic="true" className="pointer-events-none absolute inset-x-1 top-[62%] z-10 mx-auto max-w-80 -translate-y-1/2 sm:inset-x-4">{ticket && <HouseTicket edition={ticket} />}</div>
         </div>
         <div className="flex flex-col items-center gap-1 pt-1 sm:pt-2">
-          <Link {...over('door')} data-enter="" href={destination} onNavigate={through} className="primary group relative min-w-44 rounded-xl px-7 py-3 font-display text-base font-semibold sm:text-lg">Enter the table <Icon name="arrow-right" className="transition-transform motion-safe:group-hover:translate-x-1" /></Link>
+          <button type="button" onClick={play} className="primary group relative min-w-44 rounded-xl px-7 py-3 font-display text-base font-semibold sm:text-lg">Play game <Icon name="arrow-right" className="transition-transform motion-safe:group-hover:translate-x-1" /></button>
           <Link data-credit="" href="/fairness" className="quiet-link min-h-10 gap-1.5 text-xs text-[#d3e2d7]"><Icon name="lock-key" className="text-gold" />Built with <strong className="text-[#ffe2a1]">Zama FHE</strong></Link>
+        </div>
         </div>
       </div>
     </div>
@@ -140,3 +155,4 @@ export function Portal() {
     {station && <StationPanel stop={station} close={closeStation} />}
   </>;
 }
+

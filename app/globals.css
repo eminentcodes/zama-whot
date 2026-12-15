@@ -72,7 +72,8 @@
 @utility map-key { @apply grid size-11 shrink-0 cursor-pointer place-items-center rounded-lg text-cream hover:bg-white/10 hover:text-sea; }
 @utility note-icon { @apply grid size-11 shrink-0 place-items-center rounded-xl border border-line bg-surface text-xl; }
 @utility sheet-action { @apply flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-lg border border-line bg-white/5 px-4 py-2 text-left font-bold hover:border-sea disabled:opacity-60; }
-@utility sheet { @apply fixed inset-0 m-auto max-h-[90dvh] max-w-[94vw] overscroll-contain rounded-2xl border border-line bg-[#101a18] p-0 text-cream shadow-2xl backdrop:bg-[#020906ce]; }
+@utility play-choice { @apply flex w-full cursor-pointer items-center gap-3 rounded-2xl border-2 border-[#8f92ff] bg-[#2425a8] p-3.5 text-left shadow-[inset_0_1px_0_#ffffff1f] transition-[transform,border-color] hover:-translate-y-0.5 hover:border-gold focus-visible:border-gold disabled:cursor-wait disabled:opacity-70; }
+@utility sheet { @apply fixed inset-0 m-auto max-h-[90dvh] max-w-[94vw] overscroll-contain rounded-2xl border border-line bg-[#14157b] p-0 text-cream shadow-2xl backdrop:bg-[#05052bcc]; }
 
 .whot-face[data-tone='hand'] {
   background: #ffff0b;
@@ -287,6 +288,30 @@
 
 .table-arrive { animation: table-arrive 520ms cubic-bezier(.2,.8,.2,1) both; }
 
+.profile-panel { animation: profile-in 190ms cubic-bezier(.2,.8,.2,1) both; }
+
+.tx-dot {
+  display: block;
+  width: 5px;
+  height: 5px;
+  border-radius: 9999px;
+  background: #70efff;
+  animation: tx-pulse 1s ease-in-out infinite;
+}
+
+.tx-dot:nth-child(2) { animation-delay: .16s; }
+.tx-dot:nth-child(3) { animation-delay: .32s; }
+
+@keyframes tx-pulse {
+  0%, 100% { opacity: .28; transform: translateY(0); }
+  50% { opacity: 1; transform: translateY(-2px); }
+}
+
+@keyframes profile-in {
+  from { opacity: 0; transform: translateY(-10px) scale(.975); }
+  to { opacity: 1; transform: none; }
+}
+
 @media (max-width: 640px), (max-height: 740px) {
   .seat-plate { gap: .3rem; padding: .2rem .4rem .2rem .24rem; }
   .seat-avatar { width: 1.45rem; height: 1.45rem; border-radius: .35rem; font-size: .58rem; }
@@ -299,5 +324,66 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .turn-track::after, .table-arrive, .loader-card, .loader-bar { animation: none; }
+  .turn-track::after, .table-arrive, .loader-card, .loader-bar, .profile-panel, .tx-dot { animation: none; }
+}
+
+
+/* table motion */
+@keyframes deal-in {
+  from { opacity: 0; translate: 0 24vh; scale: .84; }
+  to { opacity: 1; translate: 0 0; scale: 1; }
+}
+.hand-card { animation: deal-in 540ms cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--card-order, 0) * 70ms); }
+
+@keyframes back-in {
+  from { opacity: 0; scale: .8; }
+  to { opacity: 1; scale: 1; }
+}
+.opponent-back { animation: back-in 460ms cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--deal-order, 0) * 55ms); }
+
+.card-fly { position: fixed; z-index: 92; pointer-events: none; filter: drop-shadow(0 18px 26px #05052b99); }
+.card-fly > span { display: block; height: 100%; width: 100%; }
+
+@keyframes discard-drop {
+  0% { transform: rotate(-7deg) scale(1.18); filter: brightness(1.22); }
+  62% { transform: rotate(-1deg) scale(.985); filter: brightness(1.02); }
+  100% { transform: rotate(-1.5deg) scale(1); filter: brightness(1); }
+}
+[data-discard].discard-drop { animation: discard-drop 430ms cubic-bezier(.2,.8,.2,1) both; }
+
+.turn-cluster { animation: turn-in 560ms cubic-bezier(.2,.8,.2,1) both; }
+
+@keyframes turn-in {
+  0% { opacity: 0; transform: translateY(8px) scale(.84); filter: blur(4px); }
+  55% { opacity: 1; }
+  100% { opacity: 1; transform: none; filter: none; }
+}
+
+.turn-cluster[data-mine='true'] .turn-copy {
+  animation: turn-glow 2.4s ease-in-out infinite;
+}
+
+@keyframes turn-glow {
+  0%, 100% { text-shadow: 0 0 14px #11f2ec66; }
+  50% { text-shadow: 0 0 26px #11f2ecbb, 0 0 52px #11f2ec55; }
+}
+
+.turn-sweep {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent 6%, #70efff 42%, #ffe000 58%, transparent 94%);
+  box-shadow: 0 0 26px #70efff88;
+  animation: turn-sweep 920ms cubic-bezier(.2,.8,.2,1) both;
+}
+
+@keyframes turn-sweep {
+  0% { opacity: 0; transform: scaleX(.16); }
+  22% { opacity: .85; }
+  100% { opacity: 0; transform: scaleX(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hand-card, .opponent-back, .turn-cluster, .turn-copy, .turn-sweep, [data-discard].discard-drop { animation: none; }
 }

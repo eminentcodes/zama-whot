@@ -85,7 +85,7 @@ export function useWhotTable(id, wallet) {
         return true;
       }
       let sealed;
-      if (kind === 'openPaid' || kind === 'joinPaid') {
+      if (kind === 'openPaid' || kind === 'seatPaid' || kind === 'joinPaid') {
         if (!info.chip) throw new Error('The chip contract is not recorded for this table.');
         setNotice('Sealing your stake on this device.');
         if (!reader.current) reader.current = await handReader(wallet.selected.provider);
@@ -95,6 +95,8 @@ export function useWhotTable(id, wallet) {
       const methods = {
         open: () => contract.open(...args),
         openPaid: () => contract.openPaid(false, args[0], sealed.amount, sealed.proof),
+        seat: () => contract.open(...args),
+        seatPaid: () => contract.openPaid(false, args[0], sealed.amount, sealed.proof),
         join: () => contract.join(id),
         joinPaid: () => contract.joinPaid(id, sealed.amount, sealed.proof),
         deal: () => contract.deal(id, args[0] ?? 1),
@@ -113,8 +115,18 @@ export function useWhotTable(id, wallet) {
       try { localStorage.removeItem(pendingKey); } catch {}
       sent.current = null; submitted = false; setNotice('');
       if (kind === 'open' || kind === 'openPaid') router.replace(`/table?room=${openedRoom(contract, result)}`);
-      else { if (kind === 'settle' || kind === 'draw') setHand([]); await refresh.current?.(true); }
-      return true;
+      else {
+        if (kind === 'play') setHand(previous => {
+          if (previous.length === 0) return previous;
+          const next = previous.slice();
+          next[args[0]] = next[next.length - 1];
+          next.pop();
+          return next;
+        });
+        else if (kind === 'draw' || kind === 'deal') setHand([]);
+        await refresh.current?.(true);
+      }
+      return kind === 'seat' || kind === 'seatPaid' ? { hash: record.hash } : true;
     } catch (error) { if (!signal.aborted) setNotice(explain(error)); return false; }
     finally { lock.current = false; if (!signal.aborted) setBusy(submitted); }
   }
