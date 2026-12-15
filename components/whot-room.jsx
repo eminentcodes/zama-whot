@@ -83,7 +83,29 @@ function Table({ id, wallet, initialStake = 100 }) {
     if (local && ['play', 'draw', 'deal'].includes(kind)) setSelected(null);
     return result;
   }
-  function select(card) {
+  function flyCard(event) {
+    const source = event?.currentTarget;
+    const target = document.querySelector('[data-discard]');
+    if (!source || !target) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const from = source.getBoundingClientRect();
+    const to = target.getBoundingClientRect();
+    if (!from.width || !to.width) return;
+    const ghost = source.cloneNode(true);
+    ghost.style.cssText += `;position:fixed;left:${from.left}px;top:${from.top}px;width:${from.width}px;height:${from.height}px;z-index:70;pointer-events:none;margin:0;transform-origin:top left;`;
+    document.body.appendChild(ghost);
+    const dx = to.left - from.left + (to.width - from.width) / 2;
+    const dy = to.top - from.top + (to.height - from.height) / 2;
+    const tilt = Math.random() * 10 - 5;
+    ghost
+      .animate([
+        { transform: 'translate(0,0) rotate(0deg) scale(1)' },
+        { transform: `translate(${dx * 0.55}px,${dy * 0.55 - 30}px) rotate(${tilt / 2}deg) scale(1.08)`, offset: 0.55 },
+        { transform: `translate(${dx}px,${dy}px) rotate(${tilt}deg) scale(${to.width / from.width})` },
+      ], { duration: 430, easing: 'cubic-bezier(.22,.8,.2,1)' })
+      .addEventListener('finish', () => ghost.remove());
+  }
+  function select(card, event) {
     wakeAudio(); cardSound('deal');
     if (room?.phase !== 'playing') return;
     if (!local && id && !knownHand) { take('hand'); return; }
@@ -91,6 +113,7 @@ function Table({ id, wallet, initialStake = 100 }) {
       if (!canMatch(card.face, room.top, room.suit)) { setHint('That card does not match the shape or number on the table.'); return; }
       setSelected(card.slot);
       if (card.face === wildFace) { setHint('Call a shape to play the Whot.'); return; }
+      flyCard(event);
       void take('play', card.slot, card.face, 0);
       return;
     }
@@ -284,7 +307,8 @@ function Table({ id, wallet, initialStake = 100 }) {
               <span className="felt-letter absolute -bottom-5 left-1/2 -translate-x-1/2 whitespace-nowrap">Market</span>
             </div>
 
-            <div className="turn-cluster" role="status" aria-label={`${turnLabel}. ${caption}`}>
+            <div className="turn-cluster" data-mine={myTurn ? 'true' : 'false'} role="status" aria-label={`${turnLabel}. ${caption}`}>
+              <span key={room?.turn ?? 'idle'} className="turn-sweep" aria-hidden="true" />
               <span className="turn-copy">{turnLabel}</span>
               <span className="turn-meter" aria-hidden="true" />
               <span className="turn-time">{room ? `${elapsed}s` : 'Ready'}</span>
@@ -328,7 +352,7 @@ function Table({ id, wallet, initialStake = 100 }) {
             {!preview && <>
               {room?.phase === 'seating' && observer < 0 && <button className="primary min-h-9 rounded-lg px-3 py-1 text-xs" onClick={joinSeat} disabled={busy}>{room.paid ? `Join for ${stake} cWHOT` : 'Join this table'}</button>}
               {['finished', 'void'].includes(room?.phase) && <button className="primary min-h-9 rounded-lg px-3 py-1 text-xs" onClick={newTable}>New table</button>}
-              {myTurn && <button className="rounded-lg border border-[#6b6df0] bg-[#101169d9] px-3 py-1.5 text-[11px] font-semibold text-[#d7d8ff] disabled:opacity-50" disabled={busy} onClick={() => take('draw')}>{room?.debt ? `Pick ${room.debt}` : 'Draw'}</button>}
+              {myTurn && <button className="rounded-lg border border-[#6b6df0] bg-[#101169d9] px-3 py-1.5 text-[11px] font-semibold text-[#d7d8ff] disabled:opacity-50 md:hidden" disabled={busy} onClick={() => take('draw')}>{room?.debt ? `Pick ${room.debt}` : 'Draw'}</button>}
 
               {room && !solo && <button className="rounded-lg border border-[#6b6df0] bg-[#101169d9] px-3 py-1.5 text-[11px] font-semibold text-[#d7d8ff]" onClick={invite}>Copy invite <Icon name="copy" /></button>}
             </>}
