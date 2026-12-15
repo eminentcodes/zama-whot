@@ -1,0 +1,82 @@
+﻿name: solana
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'programs/**'
+      - 'Anchor.toml'
+      - 'Cargo.toml'
+      - '.github/workflows/solana.yml'
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Build and deploy to devnet
+        type: boolean
+        default: false
+
+concurrency:
+  group: solana-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.avm
+            target
+          key: anchor-${{ hashFiles('programs/**/Cargo.toml', 'Cargo.toml', 'Anchor.toml') }}
+
+      - name: Solana CLI
+        run: |
+          curl -sSfL https://release.anza.xyz/stable/install | sh -s -- -y
+          echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
+
+      - name: Anchor CLI
+        run: |
+          cargo install --git https://github.com/coral-xyz/anchor avm --locked --force
+          avm install 1.0.2
+          avm use 1.0.2
+          anchor --version
+
+      - name: Program keypair
+        if: ${{ inputs.deploy }}
+        env:
+          KEYPAIR: ${{ secrets.SOLANA_PROGRAM_KEYPAIR }}
+        run: |
+          mkdir -p target/deploy
+          printf '%s' "$KEYPAIR" > target/deploy/whot-keypair.json
+
+      - name: Build
+        run: anchor build
+
+      - name: Unit tests
+        run: cargo test -p whot --lib
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: whot-program
+          path: |
+            target/idl/whot.json
+            target/deploy/whot.so
+          if-no-files-found: error
+
+      - name: Deploy
+        if: ${{ inputs.deploy }}
+        env:
+          KEYPAIR: ${{ secrets.SOLANA_PROGRAM_KEYPAIR }}
+          RPC: ${{ secrets.SOLANA_DEVNET_RPC || 'https://api.devnet.solana.com' }}
+        run: |
+          mkdir -p ~/.config/solana
+          printf '%s' "$KEYPAIR" > ~/.config/solana/id.json
+          anchor deploy --provider.cluster "$RPC" --program-name whot

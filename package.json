@@ -20,16 +20,21 @@
     "deploy:sepolia": "node --env-file-if-exists=.env.deploy scripts/deploy.mjs"
   },
   "dependencies": {
+    "@coral-xyz/anchor": "^0.32.1",
     "@fhevm/solidity": "0.13.4",
     "@fontsource-variable/cinzel": "5.3.1",
     "@fontsource-variable/fredoka": "5.3.1",
     "@fontsource-variable/nunito": "5.3.1",
     "@fontsource/poppins": "^5.2.6",
+    "@magicblock-labs/ephemeral-rollups-sdk": "^0.18.2",
     "@openzeppelin/confidential-contracts": "^0.5.3",
     "@openzeppelin/contracts": "^5.4.0",
     "@phosphor-icons/core": "2.1.1",
+    "@solana/spl-token": "^0.4.14",
+    "@solana/web3.js": "^1.98.4",
     "@tailwindcss/postcss": "4.3.3",
     "@zama-fhe/sdk": "3.9.2",
+    "bs58": "^6.0.0",
     "ethers": "6.17.0",
     "gsap": "3.15.1",
     "next": "16.4.6",
@@ -37,7 +42,8 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "tailwindcss": "4.3.3",
-    "three": "0.187.0"
+    "three": "0.187.0",
+    "tweetnacl": "^1.0.3"
   },
   "devDependencies": {
     "axe-core": "4.14.0",

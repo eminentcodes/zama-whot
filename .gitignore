@@ -1,4 +1,4 @@
-node_modules/
+﻿node_modules/
 .next/
 .cache/
 artifacts/
@@ -6,3 +6,5 @@ artifacts/
 .env.*
 !.env.example
 *.log
+target/
+.agents/
