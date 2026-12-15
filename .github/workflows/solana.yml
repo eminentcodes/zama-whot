@@ -59,7 +59,19 @@ jobs:
           printf '%s' "$KEYPAIR" > target/deploy/whot-keypair.json
 
       - name: Build
-        run: anchor build
+        run: |
+          set -o pipefail
+          anchor build 2>&1 | tee build.log
+
+      - name: Publish the build log
+        if: failure()
+        run: |
+          tail -c 18000 build.log > ci-error.txt
+          git config user.email "ci@whot.local"
+          git config user.name "whot ci"
+          git add ci-error.txt
+          git commit -m "ci: build log [skip ci]" || true
+          git push || true
 
       - name: Unit tests
         run: cargo test -p whot --lib
