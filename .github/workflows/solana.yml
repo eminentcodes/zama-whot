@@ -54,12 +54,11 @@ jobs:
           anchor --version
 
       - name: Program keypair
-        if: ${{ inputs.deploy }}
         env:
           KEYPAIR: ${{ secrets.SOLANA_PROGRAM_KEYPAIR }}
         run: |
           mkdir -p target/deploy
-          printf '%s' "$KEYPAIR" > target/deploy/whot-keypair.json
+          if [ -n "$KEYPAIR" ]; then printf '%s' "$KEYPAIR" > target/deploy/whot-keypair.json; else cp deploy/whot-keypair.json target/deploy/whot-keypair.json; fi
 
       - name: Build
         run: |
@@ -88,11 +87,12 @@ jobs:
           if-no-files-found: error
 
       - name: Deploy
-        if: ${{ inputs.deploy }}
+        if: ${{ github.event_name == 'push' || inputs.deploy }}
         env:
-          KEYPAIR: ${{ secrets.SOLANA_PROGRAM_KEYPAIR }}
           RPC: ${{ secrets.SOLANA_DEVNET_RPC || 'https://api.devnet.solana.com' }}
         run: |
           mkdir -p ~/.config/solana
-          printf '%s' "$KEYPAIR" > ~/.config/solana/id.json
+          cp target/deploy/whot-keypair.json ~/.config/solana/id.json
+          solana config set --url "$RPC"
+          solana balance
           anchor deploy --provider.cluster "$RPC" --program-name whot
