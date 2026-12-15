@@ -15,6 +15,9 @@ on:
         type: boolean
         default: false
 
+permissions:
+  contents: write
+
 concurrency:
   group: solana-${{ github.ref }}
   cancel-in-progress: true
@@ -71,7 +74,7 @@ jobs:
           git config user.name "whot ci"
           git add ci-error.txt
           git commit -m "ci: build log [skip ci]" || true
-          git push || true
+          git push origin HEAD:main || true
 
       - name: Unit tests
         run: cargo test -p whot --lib
