@@ -1,0 +1,6 @@
+Error: `overflow-checks` is not enabled. To enable, add:
+
+[profile.release]
+overflow-checks = true
+
+in workspace root Cargo.toml
