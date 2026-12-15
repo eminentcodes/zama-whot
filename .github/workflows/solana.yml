@@ -39,8 +39,9 @@ jobs:
 
       - name: Solana CLI
         run: |
-          curl -sSfL https://release.anza.xyz/stable/install | sh -s -- -y
+          curl -sSfL https://release.anza.xyz/v3.1.9/install | sh
           echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/share/solana/install/active_release/bin/solana" --version
 
       - name: Anchor CLI
         run: |
